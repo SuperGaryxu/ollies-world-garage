@@ -46,6 +46,12 @@
     sheetEraFilter: 'all',
     plateInput: '粤BD12345',
     selectedPhotoDataUrl: null,
+    visibleBrandIds: [],
+    logoLbList: [],
+    logoLbIndex: 0,
+    logoZoomScale: 1,
+    photoLbList: [],
+    photoLbIndex: 0,
     fontScale: 'large',
     theme: 'light'
   };
@@ -110,6 +116,10 @@
   const logoLightbox = document.getElementById('logo-lightbox');
   const logoLbCard = document.getElementById('logo-lb-card');
   const logoLbCloseBtn = document.getElementById('logo-lb-close-btn');
+  const logoLbCounter = document.getElementById('logo-lb-counter');
+  const logoLbStage = document.getElementById('logo-lb-stage');
+  const logoLbPrevBtn = document.getElementById('logo-lb-prev');
+  const logoLbNextBtn = document.getElementById('logo-lb-next');
   const logoZoomControls = document.getElementById('logo-zoom-controls');
   const logoLbImgWrap = document.getElementById('logo-lb-img-wrap');
   const logoLbTitle = document.getElementById('logo-lb-title');
@@ -117,6 +127,8 @@
   const lightbox = document.getElementById('photo-lightbox');
   const lightboxFigure = document.getElementById('lightbox-figure');
   const lightboxCloseBtn = document.getElementById('lightbox-close-btn');
+  const photoLbPrevBtn = document.getElementById('photo-lb-prev');
+  const photoLbNextBtn = document.getElementById('photo-lb-next');
   const lightboxImg = document.getElementById('lightbox-img');
   const lightboxCaption = document.getElementById('lightbox-caption');
 
@@ -432,9 +444,15 @@
     img.replaceWith(span);
   };
 
-  function openLogoLightbox(brandId) {
+  function renderCurrentLogoLightbox() {
+    const brandId = state.logoLbList[state.logoLbIndex];
     const brand = brandMap[brandId];
     if (!brand) return;
+    const total = state.logoLbList.length;
+    logoLbCounter.textContent = `${state.logoLbIndex + 1} / ${total}`;
+    logoLbPrevBtn.hidden = total <= 1;
+    logoLbNextBtn.hidden = total <= 1;
+
     logoLbImgWrap.innerHTML = logoImgHTML(brand, 'zoom');
     setLogoZoom(1);
     logoLbTitle.innerHTML = `
@@ -447,6 +465,18 @@
         ${speakButtonHTML(brand.nameEn, 'en', 'EN')}
       </span>
     `;
+  }
+
+  function openLogoLightbox(brandId) {
+    const brand = brandMap[brandId];
+    if (!brand) return;
+    const pool = state.visibleBrandIds.includes(brandId)
+      ? state.visibleBrandIds.slice()
+      : BRANDS.map((b) => b.id);
+    state.logoLbList = pool;
+    state.logoLbIndex = Math.max(0, pool.indexOf(brandId));
+
+    renderCurrentLogoLightbox();
     logoLightbox.hidden = false;
     logoLightbox.classList.add('is-open');
     try {
@@ -454,7 +484,15 @@
     } catch (_) {}
   }
 
+  function stepLogoLightbox(delta) {
+    if (!state.logoLbList.length) return;
+    const n = state.logoLbList.length;
+    state.logoLbIndex = (state.logoLbIndex + delta + n) % n;
+    renderCurrentLogoLightbox();
+  }
+
   function setLogoZoom(scale) {
+    state.logoZoomScale = scale;
     logoLbImgWrap.style.transform = `scale(${scale})`;
     logoZoomControls.querySelectorAll('.filter-chip').forEach((btn) => {
       btn.classList.toggle('is-active', Number(btn.dataset.zoom) === scale);
@@ -482,9 +520,7 @@
   }
 
   function renderStatsBadge() {
-    const defunctTotal = BRANDS.filter((b) => b.defunct).length;
-    const photoTotal = BRANDS.reduce((sum, b) => sum + (b.models ? b.models.length : 0), 0);
-    atlasStatsBadge.textContent = `${COUNTRIES.length} 个国家 · ${BRANDS.length} 个品牌（含 ${defunctTotal} 个历史/停产）· ${photoTotal} 张实拍车型`;
+    atlasStatsBadge.textContent = `${COUNTRIES.length} 国 · ${BRANDS.length} 品牌`;
   }
 
   function renderContinentBar() {
@@ -553,10 +589,6 @@
   function renderCountrySpotlight() {
     const c = countryMap[state.selectedCountryId];
     if (!c) return;
-    const countryBrands = BRANDS.filter((b) => b.countryId === c.id);
-    const activeCount = countryBrands.filter((b) => !b.defunct).length;
-    const defunctCount = countryBrands.filter((b) => b.defunct).length;
-    const photoCount = countryBrands.reduce((s, b) => s + (b.models ? b.models.length : 0), 0);
 
     countrySpotlight.innerHTML = `
       <div class="spotlight-flag-frame">
@@ -565,17 +597,11 @@
       <div>
         <div class="spotlight-header">
           <h2>${esc(c.nameZh)} · ${esc(c.nameEn)}</h2>
-          <span class="spotlight-native">首都：${esc(c.capital || '—')}</span>
         </div>
-        <p class="spotlight-tagline">${esc(c.carCulture || '')}</p>
-        <div class="spotlight-facts">
+        <div class="spotlight-facts" style="margin-top:0.65rem;">
           <div class="fact-pill">
             <strong>${ICONS.flag} 国旗小知识</strong>
             <span>${esc(c.flagFact || '')}</span>
-          </div>
-          <div class="fact-pill">
-            <strong>品牌统计</strong>
-            <span>共 ${countryBrands.length} 个品牌（在产 ${activeCount} · 已停产/历史 ${defunctCount}）· ${photoCount} 张实拍图</span>
           </div>
         </div>
       </div>
@@ -652,6 +678,7 @@
     if (state.countryStatusFilter === 'active') list = list.filter((b) => !b.defunct);
     if (state.countryStatusFilter === 'defunct') list = list.filter((b) => b.defunct);
     list = sortBrands(list, state.countrySort);
+    state.visibleBrandIds = list.map((b) => b.id);
 
     countryBrandsHeading.textContent = `${c.nameZh}汽车品牌 (${list.length})`;
     countryBrandGrid.innerHTML =
@@ -681,6 +708,7 @@
     directoryCountBadge.textContent = `当前筛选：${list.length} 个品牌`;
 
     const slice = list.slice(0, state.dirVisibleCount);
+    state.visibleBrandIds = slice.map((b) => b.id);
     directoryBrandGrid.innerHTML = slice.map((b) => renderBrandCardHTML(b, true)).join('');
 
     if (slice.length < list.length) {
@@ -770,14 +798,18 @@
     }
 
     if (matchedBrands.length > 0) {
+      const topBrands = matchedBrands.slice(0, 40);
+      state.visibleBrandIds = topBrands.map((b) => b.id);
       html += `
         <div>
           <h3 class="search-group-title">匹配品牌 (${matchedBrands.length})</h3>
           <div class="brand-grid">
-            ${matchedBrands.slice(0, 40).map((b) => renderBrandCardHTML(b, true)).join('')}
+            ${topBrands.map((b) => renderBrandCardHTML(b, true)).join('')}
           </div>
         </div>
       `;
+    } else {
+      state.visibleBrandIds = [];
     }
 
     if (matchedModels.length > 0) {
@@ -1022,23 +1054,53 @@
     });
   }
 
-  function openLightbox(fullSrc, thumbSrc, caption) {
-    lightboxImg.src = thumbSrc || fullSrc;
-    if (fullSrc && fullSrc !== thumbSrc) {
+  function renderCurrentPhotoLightbox() {
+    const item = state.photoLbList[state.photoLbIndex];
+    if (!item) return;
+    const total = state.photoLbList.length;
+    photoLbPrevBtn.hidden = total <= 1;
+    photoLbNextBtn.hidden = total <= 1;
+
+    lightboxImg.src = item.thumb || item.full;
+    if (item.full && item.full !== item.thumb) {
       const pre = new Image();
       pre.referrerPolicy = 'no-referrer';
+      const targetIdx = state.photoLbIndex;
       pre.onload = function () {
-        if (!lightbox.hidden) lightboxImg.src = fullSrc;
+        if (!lightbox.hidden && state.photoLbIndex === targetIdx) {
+          lightboxImg.src = item.full;
+        }
       };
-      pre.src = fullSrc;
+      pre.src = item.full;
     }
-    lightboxImg.alt = caption || '汽车实拍大图';
-    lightboxCaption.textContent = caption || '';
+    lightboxImg.alt = item.caption || '汽车实拍大图';
+    lightboxCaption.textContent = total > 1
+      ? `${item.caption}  (${state.photoLbIndex + 1} / ${total})`
+      : (item.caption || '');
+  }
+
+  function openLightboxFromTrigger(triggerBtn) {
+    const grid = triggerBtn.closest('.models-grid');
+    const buttons = grid ? Array.from(grid.querySelectorAll('[data-lightbox-src]')) : [triggerBtn];
+    state.photoLbList = buttons.map((btn) => ({
+      full: btn.dataset.lightboxSrc,
+      thumb: btn.dataset.lightboxThumb,
+      caption: btn.dataset.lightboxCaption
+    }));
+    state.photoLbIndex = Math.max(0, buttons.indexOf(triggerBtn));
+    renderCurrentPhotoLightbox();
     lightbox.hidden = false;
     lightbox.classList.add('is-open');
     try {
       lightbox.focus({ preventScroll: true });
     } catch (_) {}
+  }
+
+  function stepPhotoLightbox(delta) {
+    if (!state.photoLbList.length) return;
+    const n = state.photoLbList.length;
+    state.photoLbIndex = (state.photoLbIndex + delta + n) % n;
+    renderCurrentPhotoLightbox();
   }
 
   function closeLightbox() {
@@ -1387,11 +1449,7 @@
     const lbBtn = e.target.closest('[data-lightbox-src]');
     if (lbBtn) {
       e.stopPropagation();
-      openLightbox(
-        lbBtn.dataset.lightboxSrc,
-        lbBtn.dataset.lightboxThumb,
-        lbBtn.dataset.lightboxCaption
-      );
+      openLightboxFromTrigger(lbBtn);
       return;
     }
 
@@ -1480,6 +1538,16 @@
       }
       return;
     }
+    if (e.key === 'ArrowLeft') {
+      if (!logoLightbox.hidden) stepLogoLightbox(-1);
+      else if (!lightbox.hidden) stepPhotoLightbox(-1);
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      if (!logoLightbox.hidden) stepLogoLightbox(1);
+      else if (!lightbox.hidden) stepPhotoLightbox(1);
+      return;
+    }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.brand-card')) {
       e.preventDefault();
       openBrandSheet(e.target.dataset.brandId);
@@ -1564,6 +1632,8 @@
   });
 
   logoLbCloseBtn.addEventListener('click', closeLogoLightbox);
+  logoLbPrevBtn.addEventListener('click', () => stepLogoLightbox(-1));
+  logoLbNextBtn.addEventListener('click', () => stepLogoLightbox(1));
   logoLightbox.addEventListener('click', (e) => {
     if (e.target === logoLightbox) closeLogoLightbox();
   });
@@ -1572,7 +1642,40 @@
     if (btn) setLogoZoom(Number(btn.dataset.zoom));
   });
 
+  // Touch swipe on logo lightbox & photo lightbox
+  function attachHorizontalSwipe(el, onPrev, onNext, canSwipe) {
+    let sx = 0;
+    let sy = 0;
+    el.addEventListener('pointerdown', (e) => {
+      sx = e.clientX;
+      sy = e.clientY;
+    });
+    el.addEventListener('pointerup', (e) => {
+      if (canSwipe && !canSwipe()) return;
+      const dx = e.clientX - sx;
+      const dy = e.clientY - sy;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        if (dx < 0) onNext();
+        else onPrev();
+      }
+    });
+  }
+
+  attachHorizontalSwipe(
+    logoLbStage,
+    () => stepLogoLightbox(-1),
+    () => stepLogoLightbox(1),
+    () => state.logoZoomScale === 1
+  );
+  attachHorizontalSwipe(
+    lightboxFigure,
+    () => stepPhotoLightbox(-1),
+    () => stepPhotoLightbox(1)
+  );
+
   lightboxCloseBtn.addEventListener('click', closeLightbox);
+  photoLbPrevBtn.addEventListener('click', () => stepPhotoLightbox(-1));
+  photoLbNextBtn.addEventListener('click', () => stepPhotoLightbox(1));
   lightbox.addEventListener('click', (e) => {
     if (e.target === lightbox) closeLightbox();
   });

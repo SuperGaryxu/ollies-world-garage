@@ -96,10 +96,7 @@
       <!-- View 1: Explore by Country & Flag -->
       <section id="view-countries" class="view-section">
         <div class="hero-intro">
-          <div>
-            <h1 class="display-title">按国家与国旗探索全球汽车品牌</h1>
-            <p class="section-subtitle">给小葫芦 (Ollie) 看各国国旗、听中英文车标读音、放大临摹真实车标与欣赏实拍名车。</p>
-          </div>
+          <h1 class="display-title">按国家分类</h1>
           <div class="atlas-stats-badge" id="atlas-stats-badge"></div>
         </div>
 
@@ -138,10 +135,7 @@
       <!-- View 2: Global All-Brands Directory -->
       <section id="view-directory" class="view-section" hidden>
         <div class="hero-intro">
-          <div>
-            <h1 class="display-title">全球汽车品牌总库</h1>
-            <p class="section-subtitle">跨国浏览全球在产、冷门小众与已停产经典车厂，点击车标可放大查看细节，点喇叭听中英文发音。</p>
-          </div>
+          <h1 class="display-title">全球品牌</h1>
           <div class="atlas-stats-badge" id="directory-count-badge"></div>
         </div>
 
@@ -173,20 +167,14 @@
       <!-- View 3: 拍车识车牌 -->
       <section id="view-plate" class="view-section" hidden>
         <div class="hero-intro">
-          <div>
-            <h1 class="display-title">拍车识车牌</h1>
-            <p class="section-subtitle">带小葫芦逛停车场时，拍照识别车标与车牌，或直接输入车牌号码秒查省市与车辆类型。</p>
-          </div>
+          <h1 class="display-title">拍车识车牌</h1>
         </div>
 
         <div class="plate-workspace-grid">
           <!-- Card A: Photo / Camera AI Recognition -->
           <article class="plate-card">
             <div class="plate-card-header">
-              <div>
-                <h2 class="section-heading">拍车识品牌与车牌</h2>
-                <p class="plate-card-desc">现场拍照或上传汽车照片，调用视觉 AI 识别车型、品牌国家与车牌号。</p>
-              </div>
+              <h2 class="section-heading">拍照识别</h2>
               <button type="button" class="ghost-btn compact-btn" id="toggle-vision-cfg-btn">
                 <svg class="ui-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="10" cy="10" r="2.6"/>
@@ -259,8 +247,7 @@
                   <path d="M5 13a4 4 0 0 1 4-4h3.2l2.1-3.2a2 2 0 0 1 1.66-.9h8.08a2 2 0 0 1 1.66.9L27.8 9H31a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/>
                   <circle cx="20" cy="20.5" r="6"/>
                 </svg>
-                <strong>把车头、车标或车牌照片拖到这里</strong>
-                <span>也可以直接点上方“打开摄像头拍照”或“上传照片”</span>
+                <strong>拖入或上传汽车 / 车牌照片</strong>
               </div>
               <img id="plate-preview-img" class="plate-preview-img" src="" alt="待识别汽车照片预览" hidden />
             </div>
@@ -276,10 +263,7 @@
           <!-- Card B: Instant Offline Plate Decoder -->
           <article class="plate-card">
             <div class="plate-card-header">
-              <div>
-                <h2 class="section-heading">车牌归属地与类型秒查（免联网）</h2>
-                <p class="plate-card-desc">输入或点选看到的车牌号，立刻解码属于哪个省市、新能源还是特殊车牌。</p>
-              </div>
+              <h2 class="section-heading">车牌查询</h2>
             </div>
 
             <div class="live-plate-stage">
@@ -318,7 +302,7 @@
         </div>
 
         <div class="intl-plates-section">
-          <h2 class="section-heading">国际车牌国家代码速查（点击跳转该国品牌）</h2>
+          <h2 class="section-heading">国际车牌代码</h2>
           <div id="intl-plates-grid" class="intl-plates-grid"></div>
         </div>
       </section>
@@ -356,7 +340,7 @@
     </button>
     <div class="logo-lb-card" id="logo-lb-card">
       <div class="logo-lb-toolbar">
-        <span class="logo-lb-tip">高清车标放大参考（方便爸爸画给小葫芦看）</span>
+        <span class="logo-lb-tip" id="logo-lb-counter">1 / 1</span>
         <div class="filter-group" id="logo-zoom-controls" role="group" aria-label="车标放大倍率">
           <button type="button" class="filter-chip is-active" data-zoom="1">1×</button>
           <button type="button" class="filter-chip" data-zoom="1.5">1.5×</button>
@@ -364,8 +348,20 @@
         </div>
       </div>
 
-      <div class="logo-lb-stage">
-        <div id="logo-lb-img-wrap" class="logo-lb-img-wrap"></div>
+      <div class="logo-lb-stage-wrap">
+        <button type="button" class="lb-nav-btn is-prev" id="logo-lb-prev" aria-label="上一个车标">
+          <svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="12.5,4.5 7,10 12.5,15.5"/>
+          </svg>
+        </button>
+        <div class="logo-lb-stage" id="logo-lb-stage">
+          <div id="logo-lb-img-wrap" class="logo-lb-img-wrap"></div>
+        </div>
+        <button type="button" class="lb-nav-btn is-next" id="logo-lb-next" aria-label="下一个车标">
+          <svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="7.5,4.5 13,10 7.5,15.5"/>
+          </svg>
+        </button>
       </div>
 
       <div class="logo-lb-footer">
@@ -381,10 +377,20 @@
         <line x1="3.5" y1="3.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="3.5" x2="3.5" y2="12.5"/>
       </svg>
     </button>
+    <button type="button" class="lb-nav-btn is-prev is-photo" id="photo-lb-prev" aria-label="上一张实拍图">
+      <svg viewBox="0 0 20 20" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="12.5,4.5 7,10 12.5,15.5"/>
+      </svg>
+    </button>
     <figure class="lightbox-figure" id="lightbox-figure">
       <img id="lightbox-img" src="" alt="" referrerpolicy="no-referrer" />
       <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
     </figure>
+    <button type="button" class="lb-nav-btn is-next is-photo" id="photo-lb-next" aria-label="下一张实拍图">
+      <svg viewBox="0 0 20 20" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="7.5,4.5 13,10 7.5,15.5"/>
+      </svg>
+    </button>
   </div>
 </body>
 </html>

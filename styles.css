@@ -1331,16 +1331,73 @@ a,
   color: var(--text-secondary);
 }
 
+.logo-lb-stage-wrap {
+  position: relative;
+  width: 100%;
+}
+
 .logo-lb-stage {
   width: 100%;
-  height: min(400px, 56vh);
+  height: min(390px, 54vh);
   background: #FAF9F6;
   border-radius: 20px;
   border: 1px solid rgba(29, 28, 26, 0.08);
   overflow: auto;
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  padding: 1.5rem 3.2rem;
+}
+
+.lb-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: 50%;
+  border: 1px solid rgba(29, 28, 26, 0.14);
+  background: rgba(253, 252, 249, 0.88);
+  color: #1D1C1A;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 100ms ease-out, background-color 140ms ease;
+}
+
+.lb-nav-btn:hover {
+  background: #FFFFFF;
+}
+
+.lb-nav-btn:active {
+  transform: translateY(-50%) scale(0.92);
+}
+
+.lb-nav-btn.is-prev {
+  left: 0.6rem;
+}
+
+.lb-nav-btn.is-next {
+  right: 0.6rem;
+}
+
+.lb-nav-btn.is-photo {
+  position: fixed;
+  z-index: 94;
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+.lb-nav-btn.is-photo:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.lb-nav-btn svg {
+  pointer-events: none;
 }
 
 .logo-lb-img-wrap {
