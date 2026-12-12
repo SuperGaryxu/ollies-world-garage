@@ -226,9 +226,16 @@
     }
   }
 
-  /* ==================== BILINGUAL AUDIO PRONUNCIATION ==================== */
+  /* ==================== DUAL-ENGINE BILINGUAL AUDIO PLAYBACK ==================== */
   let cachedVoices = [];
   let activeSpeakBtn = null;
+  let currentUtterance = null;
+  let speakSessionId = 0;
+
+  const ttsAudio = new global.Audio();
+  ttsAudio.preload = 'auto';
+  ttsAudio.setAttribute('playsinline', '');
+  ttsAudio.setAttribute('webkit-playsinline', '');
 
   function loadVoices() {
     if (!('speechSynthesis' in global)) return;
@@ -269,36 +276,109 @@
     return cachedVoices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix)) || null;
   }
 
+  function clearSpeakBtnState(sid, triggerBtn) {
+    if (sid !== speakSessionId) return;
+    if (triggerBtn) triggerBtn.classList.remove('is-speaking');
+    if (activeSpeakBtn === triggerBtn) activeSpeakBtn = null;
+  }
+
+  function speakWithSynthesis(text, lang, sid, triggerBtn) {
+    if (sid !== speakSessionId) return;
+    if (!('speechSynthesis' in global)) {
+      clearSpeakBtnState(sid, triggerBtn);
+      return;
+    }
+    const synth = global.speechSynthesis;
+    const runUtterance = function () {
+      if (sid !== speakSessionId) return;
+      if (synth.paused) synth.resume();
+      currentUtterance = new global.SpeechSynthesisUtterance(text);
+      currentUtterance.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
+      currentUtterance.rate = lang === 'zh' ? 0.94 : 0.90;
+      currentUtterance.volume = 1.0;
+      const v = pickVoice(lang);
+      if (v) currentUtterance.voice = v;
+      currentUtterance.onend = function () {
+        clearSpeakBtnState(sid, triggerBtn);
+      };
+      currentUtterance.onerror = function () {
+        clearSpeakBtnState(sid, triggerBtn);
+      };
+      synth.speak(currentUtterance);
+    };
+
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      global.setTimeout(runUtterance, 50);
+    } else {
+      runUtterance();
+    }
+  }
+
+  function buildAudioCandidates(text, lang) {
+    const q = encodeURIComponent(text);
+    if (lang === 'zh') {
+      return [
+        `https://fanyi.baidu.com/gettts?lan=zh&text=${q}&spd=4&source=web`
+      ];
+    }
+    return [
+      `https://dict.youdao.com/dictvoice?audio=${q}&type=2`,
+      `https://fanyi.baidu.com/gettts?lan=en&text=${q}&spd=4&source=web`
+    ];
+  }
+
   function speakText(rawText, lang, triggerBtn) {
-    if (!('speechSynthesis' in global)) return;
     const text = cleanSpeechText(rawText, lang);
     if (!text) return;
 
-    global.speechSynthesis.cancel();
+    const sid = ++speakSessionId;
     if (activeSpeakBtn) {
       activeSpeakBtn.classList.remove('is-speaking');
       activeSpeakBtn = null;
     }
-
-    const utter = new global.SpeechSynthesisUtterance(text);
-    utter.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
-    utter.rate = lang === 'zh' ? 0.94 : 0.90;
-    const v = pickVoice(lang);
-    if (v) utter.voice = v;
-
     if (triggerBtn) {
       activeSpeakBtn = triggerBtn;
       triggerBtn.classList.add('is-speaking');
     }
 
-    const clear = function () {
-      if (triggerBtn) triggerBtn.classList.remove('is-speaking');
-      if (activeSpeakBtn === triggerBtn) activeSpeakBtn = null;
-    };
-    utter.onend = clear;
-    utter.onerror = clear;
+    // Stop any previous speechSynthesis utterance only if active
+    if ('speechSynthesis' in global && (global.speechSynthesis.speaking || global.speechSynthesis.pending)) {
+      global.speechSynthesis.cancel();
+    }
 
-    global.speechSynthesis.speak(utter);
+    const candidates = buildAudioCandidates(text, lang);
+    let idx = 0;
+
+    function tryCandidate() {
+      if (sid !== speakSessionId) return;
+      if (idx >= candidates.length) {
+        speakWithSynthesis(text, lang, sid, triggerBtn);
+        return;
+      }
+      const url = candidates[idx++];
+      ttsAudio.onended = function () {
+        clearSpeakBtnState(sid, triggerBtn);
+      };
+      ttsAudio.onerror = function () {
+        tryCandidate();
+      };
+      try {
+        ttsAudio.pause();
+        ttsAudio.src = url;
+        ttsAudio.load();
+        const p = ttsAudio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {
+            tryCandidate();
+          });
+        }
+      } catch (_) {
+        tryCandidate();
+      }
+    }
+
+    tryCandidate();
   }
 
   function speakButtonHTML(text, lang, labelText) {
@@ -352,16 +432,6 @@
     img.replaceWith(span);
   };
 
-  const logoLbSpring = Spring.createSpring({
-    damping: 1.0,
-    response: 0.32,
-    onUpdate: function (p) {
-      const scale = 0.93 + 0.07 * p;
-      logoLbCard.style.transform = `scale(${scale.toFixed(4)})`;
-      logoLbCard.style.opacity = Math.max(0, Math.min(1, p)).toFixed(3);
-    }
-  });
-
   function openLogoLightbox(brandId) {
     const brand = brandMap[brandId];
     if (!brand) return;
@@ -378,11 +448,10 @@
       </span>
     `;
     logoLightbox.hidden = false;
-    logoLbSpring.setImmediate(0);
-    requestAnimationFrame(() => {
-      logoLbSpring.animateTo(1, { damping: 1.0, response: 0.32 });
-      logoLightbox.focus();
-    });
+    logoLightbox.classList.add('is-open');
+    try {
+      logoLightbox.focus({ preventScroll: true });
+    } catch (_) {}
   }
 
   function setLogoZoom(scale) {
@@ -394,14 +463,9 @@
 
   function closeLogoLightbox() {
     if (logoLightbox.hidden) return;
-    logoLbSpring.animateTo(0, {
-      damping: 1.0,
-      response: 0.22,
-      onComplete: function () {
-        logoLightbox.hidden = true;
-        logoLbImgWrap.innerHTML = '';
-      }
-    });
+    logoLightbox.classList.remove('is-open');
+    logoLightbox.hidden = true;
+    logoLbImgWrap.innerHTML = '';
   }
 
   /* ==================== SORTING & COUNTRY RENDERING ==================== */
@@ -527,7 +591,7 @@
     const modelCount = brand.models ? brand.models.length : 0;
 
     return `
-      <article class="brand-card" data-brand-id="${esc(brand.id)}" tabindex="0" role="button" aria-label="查看 ${esc(brand.nameZh)} ${esc(brand.nameEn)} 真实车型">
+      <article class="brand-card" data-brand-id="${esc(brand.id)}" onclick="" tabindex="0" role="button" aria-label="查看 ${esc(brand.nameZh)} ${esc(brand.nameEn)} 真实车型">
         <div class="brand-card-top">
           <button
             type="button"
@@ -559,9 +623,9 @@
             ${showCountry ? `<span class="mini-flag"><img src="${esc(c.flagUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"/></span><span>${esc(c.nameZh)} ·</span>` : ''}
             <span>${esc(yearText)}</span>
           </span>
-          <span class="photo-count-pill">
+          <button type="button" class="photo-count-btn" data-brand-id="${esc(brand.id)}">
             ${modelCount > 0 ? `${modelCount} 款实拍 →` : '查看车型 →'}
-          </span>
+          </button>
         </div>
       </article>
     `;
@@ -958,17 +1022,6 @@
     });
   }
 
-  /* ==================== MATERIALIZING PHOTO LIGHTBOX ==================== */
-  const photoLbSpring = Spring.createSpring({
-    damping: 1.0,
-    response: 0.32,
-    onUpdate: function (p) {
-      const scale = 0.93 + 0.07 * p;
-      lightboxFigure.style.transform = `scale(${scale.toFixed(4)})`;
-      lightboxFigure.style.opacity = Math.max(0, Math.min(1, p)).toFixed(3);
-    }
-  });
-
   function openLightbox(fullSrc, thumbSrc, caption) {
     lightboxImg.src = thumbSrc || fullSrc;
     if (fullSrc && fullSrc !== thumbSrc) {
@@ -982,23 +1035,17 @@
     lightboxImg.alt = caption || '汽车实拍大图';
     lightboxCaption.textContent = caption || '';
     lightbox.hidden = false;
-    photoLbSpring.setImmediate(0);
-    requestAnimationFrame(() => {
-      photoLbSpring.animateTo(1, { damping: 1.0, response: 0.32 });
-      lightbox.focus();
-    });
+    lightbox.classList.add('is-open');
+    try {
+      lightbox.focus({ preventScroll: true });
+    } catch (_) {}
   }
 
   function closeLightbox() {
     if (lightbox.hidden) return;
-    photoLbSpring.animateTo(0, {
-      damping: 1.0,
-      response: 0.22,
-      onComplete: function () {
-        lightbox.hidden = true;
-        lightboxImg.src = '';
-      }
-    });
+    lightbox.classList.remove('is-open');
+    lightbox.hidden = true;
+    lightboxImg.src = '';
   }
 
   /* ==================== PLATE DECODER + CAMERA + VISION AI ==================== */
@@ -1317,7 +1364,7 @@
   }
 
   document.addEventListener('click', (e) => {
-    const scaleBtn = e.target.closest('[data-font-scale]');
+    const scaleBtn = e.target.closest('button[data-font-scale]');
     if (scaleBtn) {
       applyFontScale(scaleBtn.dataset.fontScale);
       return;
@@ -1339,6 +1386,7 @@
 
     const lbBtn = e.target.closest('[data-lightbox-src]');
     if (lbBtn) {
+      e.stopPropagation();
       openLightbox(
         lbBtn.dataset.lightboxSrc,
         lbBtn.dataset.lightboxThumb,
