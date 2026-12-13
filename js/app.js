@@ -238,11 +238,13 @@
     }
   }
 
-  /* ==================== DUAL-ENGINE BILINGUAL AUDIO PLAYBACK ==================== */
+  /* ==================== ZERO-LATENCY DUAL-ENGINE BILINGUAL AUDIO ==================== */
   let cachedVoices = [];
   let activeSpeakBtn = null;
   let currentUtterance = null;
   let speakSessionId = 0;
+  const isWeChat = /MicroMessenger/i.test((global.navigator && global.navigator.userAgent) || '');
+  let preferNetworkTTS = isWeChat || !('speechSynthesis' in global);
 
   const ttsAudio = new global.Audio();
   ttsAudio.preload = 'auto';
@@ -281,6 +283,13 @@
     if (!cachedVoices.length) loadVoices();
     const prefix = langCode === 'zh' ? 'zh' : 'en';
     const preferred = langCode === 'zh' ? ['zh-CN', 'zh_CN', 'zh-Hans'] : ['en-US', 'en_US', 'en-GB', 'en_GB'];
+    // Always prefer local OS voices (zero network latency!)
+    for (const tag of preferred) {
+      const hit = cachedVoices.find((v) => v.localService && v.lang && v.lang.startsWith(tag));
+      if (hit) return hit;
+    }
+    const anyLocal = cachedVoices.find((v) => v.localService && v.lang && v.lang.toLowerCase().startsWith(prefix));
+    if (anyLocal) return anyLocal;
     for (const tag of preferred) {
       const hit = cachedVoices.find((v) => v.lang && v.lang.startsWith(tag));
       if (hit) return hit;
@@ -294,45 +303,10 @@
     if (activeSpeakBtn === triggerBtn) activeSpeakBtn = null;
   }
 
-  function speakWithSynthesis(text, lang, sid, triggerBtn) {
-    if (sid !== speakSessionId) return;
-    if (!('speechSynthesis' in global)) {
-      clearSpeakBtnState(sid, triggerBtn);
-      return;
-    }
-    const synth = global.speechSynthesis;
-    const runUtterance = function () {
-      if (sid !== speakSessionId) return;
-      if (synth.paused) synth.resume();
-      currentUtterance = new global.SpeechSynthesisUtterance(text);
-      currentUtterance.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
-      currentUtterance.rate = lang === 'zh' ? 0.94 : 0.90;
-      currentUtterance.volume = 1.0;
-      const v = pickVoice(lang);
-      if (v) currentUtterance.voice = v;
-      currentUtterance.onend = function () {
-        clearSpeakBtnState(sid, triggerBtn);
-      };
-      currentUtterance.onerror = function () {
-        clearSpeakBtnState(sid, triggerBtn);
-      };
-      synth.speak(currentUtterance);
-    };
-
-    if (synth.speaking || synth.pending) {
-      synth.cancel();
-      global.setTimeout(runUtterance, 50);
-    } else {
-      runUtterance();
-    }
-  }
-
   function buildAudioCandidates(text, lang) {
     const q = encodeURIComponent(text);
     if (lang === 'zh') {
-      return [
-        `https://fanyi.baidu.com/gettts?lan=zh&text=${q}&spd=4&source=web`
-      ];
+      return [`https://fanyi.baidu.com/gettts?lan=zh&text=${q}&spd=4&source=web`];
     }
     return [
       `https://dict.youdao.com/dictvoice?audio=${q}&type=2`,
@@ -340,32 +314,15 @@
     ];
   }
 
-  function speakText(rawText, lang, triggerBtn) {
-    const text = cleanSpeechText(rawText, lang);
-    if (!text) return;
-
-    const sid = ++speakSessionId;
-    if (activeSpeakBtn) {
-      activeSpeakBtn.classList.remove('is-speaking');
-      activeSpeakBtn = null;
-    }
-    if (triggerBtn) {
-      activeSpeakBtn = triggerBtn;
-      triggerBtn.classList.add('is-speaking');
-    }
-
-    // Stop any previous speechSynthesis utterance only if active
-    if ('speechSynthesis' in global && (global.speechSynthesis.speaking || global.speechSynthesis.pending)) {
-      global.speechSynthesis.cancel();
-    }
-
+  function playNetworkTTS(text, lang, sid, triggerBtn) {
+    if (sid !== speakSessionId) return;
     const candidates = buildAudioCandidates(text, lang);
     let idx = 0;
 
     function tryCandidate() {
       if (sid !== speakSessionId) return;
       if (idx >= candidates.length) {
-        speakWithSynthesis(text, lang, sid, triggerBtn);
+        clearSpeakBtnState(sid, triggerBtn);
         return;
       }
       const url = candidates[idx++];
@@ -393,25 +350,130 @@
     tryCandidate();
   }
 
+  function speakWithNativeFirst(text, lang, sid, triggerBtn) {
+    const synth = global.speechSynthesis;
+    let started = false;
+    let watchdog = null;
+
+    const triggerFallback = function () {
+      if (sid !== speakSessionId || started) return;
+      preferNetworkTTS = true;
+      try {
+        synth.cancel();
+      } catch (_) {}
+      playNetworkTTS(text, lang, sid, triggerBtn);
+    };
+
+    const runUtterance = function () {
+      if (sid !== speakSessionId) return;
+      if (synth.paused) synth.resume();
+      const voice = pickVoice(lang);
+      // Only use native speechSynthesis when a true local OS voice is available;
+      // remote cloud voices (localService === false) stall in China / high-latency networks.
+      if (!voice || voice.localService === false) {
+        playNetworkTTS(text, lang, sid, triggerBtn);
+        return;
+      }
+
+      currentUtterance = new global.SpeechSynthesisUtterance(text);
+      currentUtterance.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
+      currentUtterance.rate = lang === 'zh' ? 0.95 : 0.92;
+      currentUtterance.volume = 1.0;
+      currentUtterance.voice = voice;
+
+      currentUtterance.onstart = function () {
+        started = true;
+        if (watchdog) {
+          global.clearTimeout(watchdog);
+          watchdog = null;
+        }
+      };
+      currentUtterance.onend = function () {
+        if (watchdog) {
+          global.clearTimeout(watchdog);
+          watchdog = null;
+        }
+        if (!started) triggerFallback();
+        else clearSpeakBtnState(sid, triggerBtn);
+      };
+      currentUtterance.onerror = function () {
+        if (watchdog) {
+          global.clearTimeout(watchdog);
+          watchdog = null;
+        }
+        if (!started) triggerFallback();
+        else clearSpeakBtnState(sid, triggerBtn);
+      };
+
+      watchdog = global.setTimeout(triggerFallback, 350);
+      synth.speak(currentUtterance);
+    };
+
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      global.setTimeout(runUtterance, 30);
+    } else {
+      runUtterance();
+    }
+  }
+
+  function speakText(rawText, lang, triggerBtn) {
+    const text = cleanSpeechText(rawText, lang);
+    if (!text) return;
+
+    const sid = ++speakSessionId;
+    if (activeSpeakBtn) {
+      activeSpeakBtn.classList.remove('is-speaking');
+      activeSpeakBtn = null;
+    }
+    if (triggerBtn) {
+      activeSpeakBtn = triggerBtn;
+      triggerBtn.classList.add('is-speaking');
+    }
+
+    try {
+      ttsAudio.pause();
+    } catch (_) {}
+
+    if (preferNetworkTTS) {
+      playNetworkTTS(text, lang, sid, triggerBtn);
+    } else {
+      speakWithNativeFirst(text, lang, sid, triggerBtn);
+    }
+  }
+
   function speakButtonHTML(text, lang, labelText) {
     const aria = lang === 'zh' ? `播放中文读音 ${text}` : `播放英文读音 ${text}`;
     return `<button type="button" class="speak-btn" data-speak-text="${esc(text)}" data-speak-lang="${lang}" aria-label="${esc(aria)}" title="${esc(aria)}">${ICONS.speaker}<span>${esc(labelText)}</span></button>`;
   }
 
-  /* ==================== HIGH-RES OFFICIAL LOGO RESOLUTION & MATERIALIZING ZOOM ==================== */
-  function getOriginalLogoUrl(brand) {
-    const lg = brand.logoLarge || brand.logoThumb || '';
-    if (lg.includes('/logos/optimized/')) {
-      return lg.replace('/logos/optimized/', '/logos/original/');
-    }
-    return lg;
+  /* ==================== INSTANT LOGO ZOOM + NEIGHBOR PREFETCHING ==================== */
+  const prefetchedUrls = new Set();
+  function prefetchImageUrl(url) {
+    if (!url || prefetchedUrls.has(url)) return;
+    prefetchedUrls.add(url);
+    const im = new global.Image();
+    im.referrerPolicy = 'no-referrer';
+    im.src = url;
+  }
+
+  function prefetchLogoNeighbors(centerIdx) {
+    const list = state.logoLbList;
+    const total = list.length;
+    if (total <= 1) return;
+    [1, -1, 2].forEach((offset) => {
+      const idx = (centerIdx + offset + total) % total;
+      const b = brandMap[list[idx]];
+      if (!b) return;
+      if (b.logoThumb) prefetchImageUrl(b.logoThumb);
+      if (b.logoLarge) prefetchImageUrl(b.logoLarge);
+    });
   }
 
   function logoImgHTML(brand, mode) {
-    const orig = getOriginalLogoUrl(brand);
     const large = brand.logoLarge || brand.logoThumb;
     const thumb = brand.logoThumb || brand.logoLarge;
-    const src = mode === 'zoom' ? (orig || large || thumb) : (mode === 'sheet' ? (large || thumb) : (thumb || large));
+    const src = mode === 'sheet' ? (large || thumb) : (thumb || large);
 
     if (!src) {
       return `<span class="logo-monogram-fallback">${esc(brand.nameEn)}</span>`;
@@ -445,15 +507,35 @@
   };
 
   function renderCurrentLogoLightbox() {
-    const brandId = state.logoLbList[state.logoLbIndex];
+    const targetIdx = state.logoLbIndex;
+    const brandId = state.logoLbList[targetIdx];
     const brand = brandMap[brandId];
     if (!brand) return;
     const total = state.logoLbList.length;
-    logoLbCounter.textContent = `${state.logoLbIndex + 1} / ${total}`;
+    logoLbCounter.textContent = `${targetIdx + 1} / ${total}`;
     logoLbPrevBtn.hidden = total <= 1;
     logoLbNextBtn.hidden = total <= 1;
 
-    logoLbImgWrap.innerHTML = logoImgHTML(brand, 'zoom');
+    // Show cached thumb immediately (0ms), then upgrade seamlessly to optimized HD logoLarge
+    const thumb = brand.logoThumb || brand.logoLarge;
+    const hd = brand.logoLarge || brand.logoThumb;
+    if (!thumb) {
+      logoLbImgWrap.innerHTML = `<span class="logo-monogram-fallback">${esc(brand.nameEn)}</span>`;
+    } else {
+      logoLbImgWrap.innerHTML = `<img id="logo-lb-main-img" src="${esc(thumb)}" alt="${esc(brand.nameZh)} ${esc(brand.nameEn)} 官方车标" loading="eager" referrerpolicy="no-referrer" data-fallbacks="${esc(hd && hd !== thumb ? hd : '')}" data-monogram="${esc(brand.nameEn)}" onerror="window.CarAtlas._handleLogoErr(this)" />`;
+      if (hd && hd !== thumb) {
+        const pre = new global.Image();
+        pre.referrerPolicy = 'no-referrer';
+        pre.onload = function () {
+          const imgEl = document.getElementById('logo-lb-main-img');
+          if (imgEl && !logoLightbox.hidden && state.logoLbIndex === targetIdx) {
+            imgEl.src = hd;
+          }
+        };
+        pre.src = hd;
+      }
+    }
+
     setLogoZoom(1);
     logoLbTitle.innerHTML = `
       <span class="name-audio-row">
@@ -465,6 +547,8 @@
         ${speakButtonHTML(brand.nameEn, 'en', 'EN')}
       </span>
     `;
+
+    prefetchLogoNeighbors(targetIdx);
   }
 
   function openLogoLightbox(brandId) {
@@ -1077,6 +1161,13 @@
     lightboxCaption.textContent = total > 1
       ? `${item.caption}  (${state.photoLbIndex + 1} / ${total})`
       : (item.caption || '');
+
+    if (total > 1) {
+      [-1, 1].forEach((offset) => {
+        const nb = state.photoLbList[(state.photoLbIndex + offset + total) % total];
+        if (nb && nb.thumb) prefetchImageUrl(nb.thumb);
+      });
+    }
   }
 
   function openLightboxFromTrigger(triggerBtn) {
