@@ -657,7 +657,7 @@
 
   function renderBrandCardHTML(brand, showCountry) {
     const c = countryMap[brand.countryId] || {};
-    const statusLabel = brand.defunct ? '已停产 · 历史' : '在产';
+    const statusLabel = brand.defunct ? '已停产' : '在产';
     const yearText = brand.founded
       ? (brand.dissolved ? `${brand.founded}–${brand.dissolved}` : `始于 ${brand.founded}`)
       : '年份待考';
@@ -665,7 +665,7 @@
 
     return `
       <article class="brand-card" data-brand-id="${esc(brand.id)}" onclick="" tabindex="0" role="button" aria-label="查看 ${esc(brand.nameZh)} ${esc(brand.nameEn)} 真实车型">
-        <div class="brand-card-top">
+        <div class="brand-card-main">
           <button
             type="button"
             class="logo-zoom-trigger"
@@ -676,19 +676,25 @@
             ${logoImgHTML(brand, 'card')}
             <span class="logo-zoom-pill" aria-hidden="true">${ICONS.zoom}</span>
           </button>
-          <div class="brand-badges-col">
-            <span class="status-badge ${brand.defunct ? 'defunct' : 'active'}">${statusLabel}</span>
-            ${brand.eraNote ? `<span class="era-note-badge">${esc(brand.eraNote)}</span>` : ''}
-          </div>
-        </div>
 
-        <div class="name-audio-row">
-          <h3 class="brand-card-title">${esc(brand.nameZh)}</h3>
-          ${speakButtonHTML(brand.nameZh, 'zh', '中')}
-        </div>
-        <div class="name-audio-row" style="margin-top:0.35rem;">
-          <span class="brand-card-en">${esc(brand.nameEn)}</span>
-          ${speakButtonHTML(brand.nameEn, 'en', 'EN')}
+          <div class="brand-card-info">
+            <div class="brand-info-top">
+              <div class="name-audio-row">
+                <h3 class="brand-card-title">${esc(brand.nameZh)}</h3>
+                ${speakButtonHTML(brand.nameZh, 'zh', '中')}
+              </div>
+              <div class="brand-badges-col">
+                <span class="status-badge ${brand.defunct ? 'defunct' : 'active'}">${statusLabel}</span>
+              </div>
+            </div>
+
+            <div class="name-audio-row brand-en-row">
+              <span class="brand-card-en">${esc(brand.nameEn)}</span>
+              ${speakButtonHTML(brand.nameEn, 'en', 'EN')}
+            </div>
+
+            ${brand.eraNote ? `<div class="brand-era-row"><span class="era-note-badge">${esc(brand.eraNote)}</span></div>` : ''}
+          </div>
         </div>
 
         <div class="brand-card-footer">

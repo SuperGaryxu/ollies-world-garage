@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'ollie-garage-shell-v2';
+const SHELL_CACHE = 'ollie-garage-shell-v3';
 const MEDIA_CACHE = 'ollie-garage-media-v1';
 
 const SHELL_ASSETS = [
