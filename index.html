@@ -15,7 +15,6 @@
   <link rel="icon" type="image/svg+xml" href="assets/ollie-logo.svg" />
   <link rel="stylesheet" href="styles.css" />
   <script defer src="js/atlas-data.js"></script>
-  <script defer src="js/plate-data.js"></script>
   <script defer src="js/spring.js"></script>
   <script defer src="js/app.js"></script>
 </head>
@@ -24,15 +23,32 @@
     <!-- Scroll-Aware Translucent Header -->
     <header class="top-bar" id="top-bar" role="banner">
       <div class="top-bar-inner">
-        <button type="button" class="brand-title-btn" id="home-reset-btn" aria-label="返回小葫芦的环球车库首页">
-          <span class="app-emblem" aria-hidden="true">
-            <img src="assets/ollie-logo.svg" alt="" width="36" height="36" />
-          </span>
-          <span class="brand-title-text">
-            <strong>小葫芦的环球车库</strong>
-            <small>Ollie's World Garage</small>
-          </span>
-        </button>
+        <div class="top-bar-row-main">
+          <button type="button" class="brand-title-btn" id="home-reset-btn" aria-label="返回小葫芦的环球车库首页">
+            <span class="app-emblem" aria-hidden="true">
+              <img src="assets/ollie-logo.svg" alt="" width="34" height="34" />
+            </span>
+            <span class="brand-title-text">
+              <strong>小葫芦的环球车库</strong>
+              <small>Ollie's World Garage</small>
+            </span>
+          </button>
+
+          <div class="mobile-header-actions">
+            <button
+              type="button"
+              id="mobile-font-btn"
+              class="icon-pill-btn aa-toggle-btn"
+              aria-label="调节字号"
+              aria-expanded="false"
+              aria-controls="font-popover"
+              title="调节字号"
+            >Aa</button>
+            <button type="button" id="theme-toggle-btn-mobile" class="icon-pill-btn" aria-label="切换日间或夜间模式" title="切换护眼日间 / 夜间模式">
+              <span class="theme-icon-slot" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
 
         <div class="search-wrap" role="search">
           <span class="search-icon" aria-hidden="true">
@@ -45,7 +61,7 @@
             type="search"
             id="global-search"
             class="search-input"
-            placeholder="搜国家、品牌或车型（如：萨博、雷克萨斯）"
+            placeholder="搜国家、品牌或车型"
             autocomplete="off"
             aria-label="搜索国家、品牌或车型"
           />
@@ -64,13 +80,6 @@
           <button type="button" class="nav-pill" role="tab" aria-selected="false" data-view="directory">
             全球品牌库
           </button>
-          <button type="button" class="nav-pill" role="tab" aria-selected="false" data-view="plate">
-            <svg class="ui-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M2.5 6.5a2 2 0 0 1 2-2h1.6l1.1-1.7a1 1 0 0 1 .83-.45h3.94a1 1 0 0 1 .83.45l1.1 1.7h1.6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/>
-              <circle cx="10" cy="10.5" r="3.2"/>
-            </svg>
-            <span>拍车识车牌</span>
-          </button>
         </nav>
 
         <div class="header-right-controls">
@@ -81,8 +90,18 @@
           </div>
 
           <button type="button" id="theme-toggle-btn" class="icon-pill-btn" aria-label="切换护眼暖光与夜间柔光模式" title="切换护眼日间 / 夜间模式">
-            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-icon" class="theme-icon-slot" aria-hidden="true"></span>
           </button>
+        </div>
+      </div>
+
+      <!-- Mobile Floating Font-Size Popover -->
+      <div class="font-popover" id="font-popover" hidden role="dialog" aria-label="护眼字号调节">
+        <div class="font-popover-label">护眼字号</div>
+        <div class="font-scale-group is-popover" role="group" aria-label="选择字号大小">
+          <button type="button" class="font-scale-btn" data-font-scale="standard">标准</button>
+          <button type="button" class="font-scale-btn is-active" data-font-scale="large">大字</button>
+          <button type="button" class="font-scale-btn" data-font-scale="xlarge">超大</button>
         </div>
       </div>
     </header>
@@ -109,12 +128,16 @@
 
         <!-- Continent Filter Bar -->
         <div class="continent-bar-row">
-          <div class="filter-group" id="continent-filter-bar" role="group" aria-label="按大洲筛选国家"></div>
-          <button type="button" class="ghost-btn compact-btn" id="toggle-all-countries-btn" hidden></button>
+          <div class="filter-group continent-scroll-strip" id="continent-filter-bar" role="group" aria-label="按大洲筛选国家"></div>
         </div>
 
         <!-- Country Flag Dock -->
         <div class="flag-dock" id="flag-dock" role="tablist" aria-label="选择汽车生产国"></div>
+
+        <!-- Expand / Collapse All Countries -->
+        <div class="expand-countries-row">
+          <button type="button" class="ghost-btn compact-btn expand-countries-btn" id="toggle-all-countries-btn" hidden></button>
+        </div>
 
         <!-- Selected Country Spotlight -->
         <article class="country-spotlight" id="country-spotlight" aria-live="polite"></article>
@@ -170,150 +193,28 @@
           <button type="button" class="ghost-btn" id="dir-load-more-btn">加载更多品牌</button>
         </div>
       </section>
-
-      <!-- View 3: 拍车识车牌 -->
-      <section id="view-plate" class="view-section" hidden>
-        <div class="hero-intro">
-          <h1 class="display-title">拍车识车牌</h1>
-        </div>
-
-        <div class="plate-workspace-grid">
-          <!-- Card A: Photo / Camera AI Recognition -->
-          <article class="plate-card">
-            <div class="plate-card-header">
-              <h2 class="section-heading">拍照识别</h2>
-              <button type="button" class="ghost-btn compact-btn" id="toggle-vision-cfg-btn">
-                <svg class="ui-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="10" cy="10" r="2.6"/>
-                  <path d="M16.2 12.2a1.4 1.4 0 0 0 .28 1.54l.05.05a1.7 1.7 0 0 1-2.4 2.4l-.05-.05a1.4 1.4 0 0 0-1.54-.28 1.4 1.4 0 0 0-.84 1.28v.15a1.7 1.7 0 0 1-3.4 0v-.08a1.4 1.4 0 0 0-.92-1.28 1.4 1.4 0 0 0-1.54.28l-.05.05a1.7 1.7 0 0 1-2.4-2.4l.05-.05a1.4 1.4 0 0 0 .28-1.54 1.4 1.4 0 0 0-1.28-.84h-.15a1.7 1.7 0 0 1 0-3.4h.08a1.4 1.4 0 0 0 1.28-.92 1.4 1.4 0 0 0-.28-1.54l-.05-.05a1.7 1.7 0 0 1 2.4-2.4l.05.05a1.4 1.4 0 0 0 1.54.28h.06a1.4 1.4 0 0 0 .84-1.28v-.15a1.7 1.7 0 0 1 3.4 0v.08a1.4 1.4 0 0 0 .84 1.28 1.4 1.4 0 0 0 1.54-.28l.05-.05a1.7 1.7 0 0 1 2.4 2.4l-.05.05a1.4 1.4 0 0 0-.28 1.54v.06a1.4 1.4 0 0 0 1.28.84h.15a1.7 1.7 0 0 1 0 3.4h-.08a1.4 1.4 0 0 0-1.28.84z"/>
-                </svg>
-                <span>视觉 API 设置</span>
-              </button>
-            </div>
-
-            <div class="vision-config-box" id="vision-config-box" hidden>
-              <div class="vision-cfg-row">
-                <label>
-                  <span>识别引擎</span>
-                  <select id="vision-provider" class="sort-select">
-                    <option value="gemini">Google Gemini Vision（推荐）</option>
-                    <option value="openai">OpenAI 兼容接口</option>
-                  </select>
-                </label>
-                <label>
-                  <span>API Key（仅保存在本地浏览器）</span>
-                  <input type="password" id="vision-api-key" class="cfg-input" placeholder="输入 Gemini 或 OpenAI API Key" />
-                </label>
-              </div>
-              <div class="vision-cfg-row" id="openai-extra-row" hidden>
-                <label>
-                  <span>Base URL</span>
-                  <input type="text" id="vision-base-url" class="cfg-input" value="https://api.openai.com/v1" />
-                </label>
-                <label>
-                  <span>模型名称</span>
-                  <input type="text" id="vision-model-name" class="cfg-input" value="gpt-4o-mini" />
-                </label>
-              </div>
-              <div class="vision-cfg-actions">
-                <button type="button" class="primary-btn compact-btn" id="save-vision-cfg-btn">保存设置</button>
-                <span id="vision-cfg-status" class="cfg-status-text"></span>
-              </div>
-            </div>
-
-            <div class="camera-actions-row">
-              <button type="button" class="primary-btn" id="open-camera-btn">
-                <svg class="ui-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2.5 6.5a2 2 0 0 1 2-2h1.6l1.1-1.7a1 1 0 0 1 .83-.45h3.94a1 1 0 0 1 .83.45l1.1 1.7h1.6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/>
-                  <circle cx="10" cy="10.5" r="3.2"/>
-                </svg>
-                <span>打开摄像头拍照</span>
-              </button>
-              <label class="ghost-btn file-upload-label" for="plate-file-input">
-                <svg class="ui-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="2.5" y="3.5" width="15" height="13" rx="2"/>
-                  <circle cx="7" cy="8" r="1.4"/>
-                  <path d="M17.5 13l-4.2-4.2-6.8 6.7"/>
-                </svg>
-                <span>上传汽车 / 车牌照片</span>
-              </label>
-              <input type="file" id="plate-file-input" accept="image/*" capture="environment" hidden />
-            </div>
-
-            <div class="camera-live-box" id="camera-live-box" hidden>
-              <video id="camera-video" autoplay playsinline muted></video>
-              <div class="camera-overlay-btns">
-                <button type="button" class="primary-btn" id="snap-photo-btn">立即拍照</button>
-                <button type="button" class="ghost-btn" id="close-camera-btn">关闭相机</button>
-              </div>
-            </div>
-
-            <div class="photo-dropzone" id="photo-dropzone">
-              <div id="photo-empty-hint" class="photo-empty-hint">
-                <svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M5 13a4 4 0 0 1 4-4h3.2l2.1-3.2a2 2 0 0 1 1.66-.9h8.08a2 2 0 0 1 1.66.9L27.8 9H31a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/>
-                  <circle cx="20" cy="20.5" r="6"/>
-                </svg>
-                <strong>拖入或上传汽车 / 车牌照片</strong>
-              </div>
-              <img id="plate-preview-img" class="plate-preview-img" src="" alt="待识别汽车照片预览" hidden />
-            </div>
-
-            <div class="recognize-bar" id="recognize-bar" hidden>
-              <button type="button" class="primary-btn" id="run-vision-btn">AI 识别车标与车牌</button>
-              <button type="button" class="ghost-btn" id="clear-photo-btn">重新选图</button>
-            </div>
-
-            <div id="vision-result-box" class="vision-result-box" hidden aria-live="polite"></div>
-          </article>
-
-          <!-- Card B: Instant Offline Plate Decoder -->
-          <article class="plate-card">
-            <div class="plate-card-header">
-              <h2 class="section-heading">车牌查询</h2>
-            </div>
-
-            <div class="live-plate-stage">
-              <div id="live-plate-visual" class="plate-visual is-blue" aria-live="polite">
-                <span class="plate-screws" aria-hidden="true"><span></span><span></span></span>
-                <span id="live-plate-text" class="plate-visual-text">粤B·D12345</span>
-                <span class="plate-screws" aria-hidden="true"><span></span><span></span></span>
-              </div>
-            </div>
-
-            <div class="plate-input-row">
-              <input
-                type="text"
-                id="plate-text-input"
-                class="plate-text-input"
-                value="粤BD12345"
-                maxlength="10"
-                placeholder="输入车牌，如 粤BD12345 / 京A88888"
-                aria-label="输入中国车牌号码"
-              />
-              <button type="button" class="ghost-btn compact-btn" id="plate-clear-btn">清空</button>
-            </div>
-
-            <div id="plate-decode-result" class="plate-decode-result" aria-live="polite"></div>
-
-            <div class="quick-picker-block">
-              <div class="quick-picker-label">快速点选省份简称：</div>
-              <div id="province-chip-grid" class="province-chip-grid"></div>
-            </div>
-
-            <div class="quick-picker-block">
-              <div class="quick-picker-label">点选城市字母代号：</div>
-              <div id="city-letter-grid" class="city-letter-grid"></div>
-            </div>
-          </article>
-        </div>
-
-        <div class="intl-plates-section">
-          <h2 class="section-heading">国际车牌代码</h2>
-          <div id="intl-plates-grid" class="intl-plates-grid"></div>
-        </div>
-      </section>
     </main>
+
+    <!-- Native iOS Floating Frosted Bottom Tab Bar (Mobile) -->
+    <nav class="bottom-tab-bar" id="bottom-tab-bar" role="tablist" aria-label="底部导航">
+      <button type="button" class="bottom-tab-btn is-active" role="tab" aria-selected="true" data-view="countries">
+        <svg class="ui-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M3.6 9h16.8M3.6 15h16.8"/>
+          <path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/>
+        </svg>
+        <span>按国家</span>
+      </button>
+      <button type="button" class="bottom-tab-btn" role="tab" aria-selected="false" data-view="directory">
+        <svg class="ui-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3.5" y="3.5" width="7" height="7" rx="2"/>
+          <rect x="13.5" y="3.5" width="7" height="7" rx="2"/>
+          <rect x="3.5" y="13.5" width="7" height="7" rx="2"/>
+          <rect x="13.5" y="13.5" width="7" height="7" rx="2"/>
+        </svg>
+        <span>全球品牌</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Brand Showcase Spring Sheet -->

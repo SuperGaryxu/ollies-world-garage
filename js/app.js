@@ -4,7 +4,6 @@
   const CarAtlas = global.CarAtlas || {};
   const COUNTRIES = CarAtlas.COUNTRIES || [];
   const BRANDS = CarAtlas.BRANDS || [];
-  const PLATES = CarAtlas.PLATES || {};
   const Spring = CarAtlas.Spring;
 
   const countryMap = {};
@@ -25,9 +24,8 @@
     { id: 'other', label: '大洋洲与非洲' }
   ];
 
-  const INITIAL_COUNTRY_LIMIT = 15;
+  const INITIAL_COUNTRY_LIMIT = 14;
   const DIR_PAGE_SIZE = 60;
-  const VISION_STORAGE_KEY = 'ollie_garage_vision_cfg_v1';
   const FONT_SCALE_STORAGE_KEY = 'ollie_garage_font_scale_v1';
 
   const state = {
@@ -44,8 +42,6 @@
     searchQuery: '',
     activeSheetBrandId: null,
     sheetEraFilter: 'all',
-    plateInput: '粤BD12345',
-    selectedPhotoDataUrl: null,
     visibleBrandIds: [],
     logoLbList: [],
     logoLbIndex: 0,
@@ -64,8 +60,7 @@
     zoom: `<svg class="ui-icon" viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5"/><line x1="12" y1="12" x2="15.5" y2="15.5"/><line x1="8" y1="5.8" x2="8" y2="10.2"/><line x1="5.8" y1="8" x2="10.2" y2="8"/></svg>`,
     moon: `<svg class="ui-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 12.2A6.8 6.8 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg>`,
     sun: `<svg class="ui-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><line x1="10" y1="2.2" x2="10" y2="4"/><line x1="10" y1="16" x2="10" y2="17.8"/><line x1="2.2" y1="10" x2="4" y2="10"/><line x1="16" y1="10" x2="17.8" y2="10"/><line x1="4.5" y1="4.5" x2="5.8" y2="5.8"/><line x1="14.2" y1="14.2" x2="15.5" y2="15.5"/><line x1="15.5" y1="4.5" x2="14.2" y2="5.8"/><line x1="5.8" y1="14.2" x2="4.5" y2="15.5"/></svg>`,
-    flag: `<svg class="ui-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17V3.5"/><path d="M4 4h10.5l-1.8 3.5 1.8 3.5H4"/></svg>`,
-    camera: `<svg class="ui-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5a2 2 0 0 1 2-2h1.6l1.1-1.7a1 1 0 0 1 .83-.45h3.94a1 1 0 0 1 .83.45l1.1 1.7h1.6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/><circle cx="10" cy="10.5" r="3.2"/></svg>`
+    flag: `<svg class="ui-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17V3.5"/><path d="M4 4h10.5l-1.8 3.5 1.8 3.5H4"/></svg>`
   };
 
   // DOM References
@@ -82,11 +77,14 @@
   const navSegment = document.getElementById('nav-segment');
   const navActiveThumb = document.getElementById('nav-active-thumb');
   const navButtons = Array.from(document.querySelectorAll('.nav-pill'));
-  const fontScaleGroup = document.getElementById('font-scale-group');
+  const bottomTabButtons = Array.from(document.querySelectorAll('.bottom-tab-btn'));
+  const mobileFontBtn = document.getElementById('mobile-font-btn');
+  const fontPopover = document.getElementById('font-popover');
+  const themeToggleBtnMobile = document.getElementById('theme-toggle-btn-mobile');
+  const themeIconSlots = Array.from(document.querySelectorAll('.theme-icon-slot'));
   const viewSections = {
     countries: document.getElementById('view-countries'),
-    directory: document.getElementById('view-directory'),
-    plate: document.getElementById('view-plate')
+    directory: document.getElementById('view-directory')
   };
 
   const atlasStatsBadge = document.getElementById('atlas-stats-badge');
@@ -132,42 +130,7 @@
   const lightboxImg = document.getElementById('lightbox-img');
   const lightboxCaption = document.getElementById('lightbox-caption');
 
-  // Plate & Camera DOM
-  const toggleVisionCfgBtn = document.getElementById('toggle-vision-cfg-btn');
-  const visionConfigBox = document.getElementById('vision-config-box');
-  const visionProviderEl = document.getElementById('vision-provider');
-  const visionApiKeyEl = document.getElementById('vision-api-key');
-  const openaiExtraRow = document.getElementById('openai-extra-row');
-  const visionBaseUrlEl = document.getElementById('vision-base-url');
-  const visionModelNameEl = document.getElementById('vision-model-name');
-  const saveVisionCfgBtn = document.getElementById('save-vision-cfg-btn');
-  const visionCfgStatus = document.getElementById('vision-cfg-status');
-
-  const openCameraBtn = document.getElementById('open-camera-btn');
-  const cameraLiveBox = document.getElementById('camera-live-box');
-  const cameraVideo = document.getElementById('camera-video');
-  const snapPhotoBtn = document.getElementById('snap-photo-btn');
-  const closeCameraBtn = document.getElementById('close-camera-btn');
-  const plateFileInput = document.getElementById('plate-file-input');
-  const photoDropzone = document.getElementById('photo-dropzone');
-  const photoEmptyHint = document.getElementById('photo-empty-hint');
-  const platePreviewImg = document.getElementById('plate-preview-img');
-  const recognizeBar = document.getElementById('recognize-bar');
-  const runVisionBtn = document.getElementById('run-vision-btn');
-  const clearPhotoBtn = document.getElementById('clear-photo-btn');
-  const visionResultBox = document.getElementById('vision-result-box');
-
-  const livePlateVisual = document.getElementById('live-plate-visual');
-  const livePlateText = document.getElementById('live-plate-text');
-  const plateTextInput = document.getElementById('plate-text-input');
-  const plateClearBtn = document.getElementById('plate-clear-btn');
-  const plateDecodeResult = document.getElementById('plate-decode-result');
-  const provinceChipGrid = document.getElementById('province-chip-grid');
-  const cityLetterGrid = document.getElementById('city-letter-grid');
-  const intlPlatesGrid = document.getElementById('intl-plates-grid');
-
   const themeToggleBtn = document.getElementById('theme-toggle-btn');
-  const themeIcon = document.getElementById('theme-icon');
 
   function esc(str) {
     return String(str || '')
@@ -219,7 +182,7 @@
     const target = allowed.includes(scale) ? scale : 'large';
     state.fontScale = target;
     document.documentElement.setAttribute('data-font-scale', target);
-    fontScaleGroup.querySelectorAll('.font-scale-btn').forEach((btn) => {
+    document.querySelectorAll('.font-scale-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.fontScale === target);
     });
     try {
@@ -662,7 +625,7 @@
             </span>
             <span class="flag-card-meta">
               <strong>${esc(c.nameZh)}</strong>
-              <span>${esc(c.nameEn)} · ${c.brandCount} 品牌</span>
+              <span><span class="flag-meta-en">${esc(c.nameEn)} · </span><span class="flag-meta-count">${c.brandCount} 品牌</span></span>
             </span>
           </button>
         `;
@@ -678,15 +641,15 @@
       <div class="spotlight-flag-frame">
         <img src="${esc(c.flagUrl)}" alt="${esc(c.nameZh)}国旗" referrerpolicy="no-referrer" />
       </div>
-      <div>
+      <div class="spotlight-header-wrap">
         <div class="spotlight-header">
           <h2>${esc(c.nameZh)} · ${esc(c.nameEn)}</h2>
         </div>
-        <div class="spotlight-facts" style="margin-top:0.65rem;">
-          <div class="fact-pill">
-            <strong>${ICONS.flag} 国旗小知识</strong>
-            <span>${esc(c.flagFact || '')}</span>
-          </div>
+      </div>
+      <div class="spotlight-facts">
+        <div class="fact-pill">
+          <strong>${ICONS.flag} 国旗小知识</strong>
+          <span>${esc(c.flagFact || '')}</span>
         </div>
       </div>
     `;
@@ -1201,312 +1164,41 @@
     lightboxImg.src = '';
   }
 
-  /* ==================== PLATE DECODER + CAMERA + VISION AI ==================== */
-  let mediaStream = null;
-
-  function renderPlateDecoder() {
-    if (!PLATES.decodePlate) return;
-    const res = PLATES.decodePlate(state.plateInput);
-
-    livePlateVisual.className = 'plate-visual is-' + (res.plateStyle || 'blue');
-    const disp = (res.normalized || state.plateInput || '京A·88888').trim();
-    livePlateText.textContent = disp.length >= 3 ? `${disp.slice(0, 2)}·${disp.slice(2)}` : disp;
-
-    if (res.valid) {
-      plateDecodeResult.innerHTML = `
-        <div><strong>归属地：</strong>${esc(res.province)} · ${esc(res.city)}</div>
-        <div><strong>车牌类型：</strong>${esc(res.plateType)}</div>
-        <div style="margin-top:0.35rem;color:var(--text-secondary);">小百科：${esc(res.tip)}</div>
-      `;
-    } else {
-      plateDecodeResult.innerHTML = `<div style="color:var(--text-secondary);">${esc(res.message)}</div>`;
-    }
-
-    const activeAbbr = (res.normalized || '').charAt(0);
-    provinceChipGrid.querySelectorAll('.mini-key-btn').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.prov === activeAbbr);
-    });
-
-    const provObj = PLATES.PROVINCE_MAP && PLATES.PROVINCE_MAP[activeAbbr];
-    const cityEntries = provObj ? Object.entries(provObj.cities) : [];
-    const activeLetter = (res.normalized || '').charAt(1);
-    cityLetterGrid.innerHTML = cityEntries
-      .map(
-        ([ltr, cname]) => `
-        <button
-          type="button"
-          class="mini-key-btn ${ltr === activeLetter ? 'is-active' : ''}"
-          data-city-letter="${esc(ltr)}"
-          title="${esc(cname)}"
-        >${esc(ltr)} · ${esc(cname.split('（')[0].replace(/市|地区|自治州/g, ''))}</button>
-      `
-      )
-      .join('');
-  }
-
-  function initPlateSection() {
-    if (!PLATES.PROVINCES) return;
-    provinceChipGrid.innerHTML = PLATES.PROVINCES.map(
-      (p) => `<button type="button" class="mini-key-btn" data-prov="${esc(p.abbr)}" title="${esc(p.name)}">${esc(p.abbr)}</button>`
-    ).join('');
-
-    intlPlatesGrid.innerHTML = (PLATES.INTERNATIONAL_CODES || [])
-      .map((item) => {
-        const c = countryMap[item.countryId];
-        return `
-          <button type="button" class="intl-plate-card" data-jump-country="${esc(item.countryId)}">
-            <span class="intl-oval-badge">${esc(item.code)}</span>
-            <div style="min-width:0;">
-              <div class="intl-plate-title">
-                ${c ? `<span class="mini-flag"><img src="${esc(c.flagUrl)}" alt="" referrerpolicy="no-referrer"/></span>` : ''}
-                <span>${esc(item.nameZh)}</span>
-              </div>
-              <div class="intl-plate-meaning">${esc(item.meaning)}</div>
-              <div class="intl-plate-note">${esc(item.note)}</div>
-            </div>
-          </button>
-        `;
-      })
-      .join('');
-
-    renderPlateDecoder();
-    loadVisionConfig();
-  }
-
-  function loadVisionConfig() {
-    try {
-      const raw = global.localStorage.getItem(VISION_STORAGE_KEY);
-      if (!raw) return;
-      const cfg = JSON.parse(raw);
-      if (cfg.provider) visionProviderEl.value = cfg.provider;
-      if (cfg.apiKey) visionApiKeyEl.value = cfg.apiKey;
-      if (cfg.baseUrl) visionBaseUrlEl.value = cfg.baseUrl;
-      if (cfg.model) visionModelNameEl.value = cfg.model;
-      openaiExtraRow.hidden = visionProviderEl.value !== 'openai';
-    } catch (_) {}
-  }
-
-  function saveVisionConfig() {
-    const cfg = {
-      provider: visionProviderEl.value,
-      apiKey: visionApiKeyEl.value.trim(),
-      baseUrl: visionBaseUrlEl.value.trim() || 'https://api.openai.com/v1',
-      model: visionModelNameEl.value.trim() || 'gpt-4o-mini'
-    };
-    try {
-      global.localStorage.setItem(VISION_STORAGE_KEY, JSON.stringify(cfg));
-      visionCfgStatus.textContent = cfg.apiKey ? '已保存在本地浏览器' : '已清除 Key';
-    } catch (_) {
-      visionCfgStatus.textContent = '无法写入本地存储';
-    }
-  }
-
-  function stopCamera() {
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((t) => t.stop());
-      mediaStream = null;
-    }
-    cameraLiveBox.hidden = true;
-  }
-
-  async function startCamera() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      visionResultBox.hidden = false;
-      visionResultBox.innerHTML = '当前浏览器不支持直接调用摄像头，请点击旁边的 <strong>“上传汽车 / 车牌照片”</strong> 选择照片或手机拍摄。';
-      return;
-    }
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false
-      });
-      cameraVideo.srcObject = mediaStream;
-      cameraLiveBox.hidden = false;
-    } catch (err) {
-      visionResultBox.hidden = false;
-      visionResultBox.innerHTML = `无法打开摄像头（${esc(err.message || '权限未开启')}），可以直接点击 <strong>“上传汽车 / 车牌照片”</strong>。`;
-    }
-  }
-
-  function setPreviewImage(dataUrl) {
-    state.selectedPhotoDataUrl = dataUrl;
-    platePreviewImg.src = dataUrl;
-    platePreviewImg.hidden = false;
-    photoEmptyHint.hidden = true;
-    recognizeBar.hidden = false;
-    visionResultBox.hidden = true;
-  }
-
-  function compressImageToBase64(dataUrl) {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = function () {
-        const maxDim = 1024;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxDim || h > maxDim) {
-          const ratio = Math.min(maxDim / w, maxDim / h);
-          w = Math.round(w * ratio);
-          h = Math.round(h * ratio);
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL('image/jpeg', 0.85);
-        resolve(compressed.split(',')[1]);
-      };
-      img.src = dataUrl;
-    });
-  }
-
-  function matchBrandFromAI(brandEn, brandZh) {
-    const en = String(brandEn || '').trim().toLowerCase();
-    const zh = String(brandZh || '').trim();
-    if (!en && !zh) return null;
-    return (
-      BRANDS.find((b) => (en && b.nameEn.toLowerCase() === en) || (zh && b.nameZh === zh)) ||
-      BRANDS.find((b) => (en && b.nameEn.toLowerCase().includes(en)) || (zh && b.nameZh.includes(zh))) ||
-      null
-    );
-  }
-
-  async function runVisionIdentify() {
-    if (!state.selectedPhotoDataUrl) return;
-    let cfg = {};
-    try {
-      cfg = JSON.parse(global.localStorage.getItem(VISION_STORAGE_KEY) || '{}');
-    } catch (_) {}
-
-    const apiKey = (cfg.apiKey || visionApiKeyEl.value || '').trim();
-    if (!apiKey) {
-      visionConfigBox.hidden = false;
-      visionResultBox.hidden = false;
-      visionResultBox.innerHTML = `
-        <strong>需要配置视觉 AI API Key 才能自动看图识车与车牌</strong>
-        <p style="margin:0.4rem 0 0;color:var(--text-secondary);">
-          请在上方“视觉 API 设置”填入您的 Google Gemini API Key 或 OpenAI 兼容 Key（仅保存在您自己的浏览器本地）。
-          <br/>如果只查车牌归属地，也可以直接在右侧 <strong>“车牌归属地与类型秒查”</strong> 输入框输入车牌号。
-        </p>
-      `;
-      return;
-    }
-
-    runVisionBtn.disabled = true;
-    runVisionBtn.textContent = '正在识别图片…';
-    visionResultBox.hidden = false;
-    visionResultBox.innerHTML = '正在分析照片中的汽车品牌、车型与车牌号…';
-
-    try {
-      const b64 = await compressImageToBase64(state.selectedPhotoDataUrl);
-      const prompt =
-        '请仔细观察这张汽车或车牌照片，严格只返回一段 JSON（不要 Markdown 代码块），字段如下：' +
-        '{"brandZh":"中文品牌名(如无请填空字符串)","brandEn":"英文品牌名(如Toyota，无则空)","model":"车型名称或年代猜测","plateNumber":"完整车牌号(如粤BD12345，无则空)","plateCountry":"车牌所属国家或地区","funFact":"一句讲给小朋友听的有趣车辆特点"}';
-
-      let rawText = '';
-      if ((cfg.provider || visionProviderEl.value) === 'openai') {
-        const base = (cfg.baseUrl || visionBaseUrlEl.value || 'https://api.openai.com/v1').replace(/\/+$/, '');
-        const model = cfg.model || visionModelNameEl.value || 'gpt-4o-mini';
-        const resp = await fetch(`${base}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`
-          },
-          body: JSON.stringify({
-            model: model,
-            messages: [
-              {
-                role: 'user',
-                content: [
-                  { type: 'text', text: prompt },
-                  { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${b64}` } }
-                ]
-              }
-            ],
-            max_tokens: 400
-          })
-        });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-        rawText = data.choices[0].message.content || '';
-      } else {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const resp = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inlineData: { mimeType: 'image/jpeg', data: b64 } }
-                ]
-              }
-            ]
-          })
-        });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-        rawText = data.candidates[0].content.parts[0].text || '';
-      }
-
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
-
-      if (parsed.plateNumber) {
-        state.plateInput = parsed.plateNumber;
-        plateTextInput.value = parsed.plateNumber;
-        renderPlateDecoder();
-      }
-
-      const matched = matchBrandFromAI(parsed.brandEn, parsed.brandZh);
-      const matchedCountry = matched ? countryMap[matched.countryId] : null;
-
-      visionResultBox.innerHTML = `
-        <div><strong>识别品牌：</strong>${esc(parsed.brandZh || '未识别')} ${parsed.brandEn ? `(${esc(parsed.brandEn)})` : ''}</div>
-        ${parsed.model ? `<div><strong>车型参考：</strong>${esc(parsed.model)}</div>` : ''}
-        ${parsed.plateNumber ? `<div><strong>识别车牌：</strong>${esc(parsed.plateNumber)}（已自动填入右侧车牌解码器）</div>` : '<div><strong>车牌号：</strong>照片中未发现清晰车牌</div>'}
-        ${parsed.funFact ? `<div style="margin-top:0.35rem;color:var(--text-secondary);">${esc(parsed.funFact)}</div>` : ''}
-        ${
-          matched
-            ? `<div style="margin-top:0.65rem;display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-                <button type="button" class="primary-btn compact-btn" data-brand-id="${esc(matched.id)}">
-                  打开 ${esc(matched.nameZh)} 品牌与实拍车型 (${matchedCountry ? esc(matchedCountry.nameZh) : ''}) →
-                </button>
-              </div>`
-            : ''
-        }
-      `;
-    } catch (err) {
-      visionResultBox.innerHTML = `<span style="color:var(--defunct-amber);">识别失败：${esc(err.message)}。请检查 API Key 或网络后重试。</span>`;
-    } finally {
-      runVisionBtn.disabled = false;
-      runVisionBtn.textContent = 'AI 识别车标与车牌';
-    }
-  }
-
   /* ==================== NAVIGATION & EVENTS ==================== */
+  function closeFontPopover() {
+    if (!fontPopover || fontPopover.hidden) return;
+    fontPopover.hidden = true;
+    if (mobileFontBtn) mobileFontBtn.setAttribute('aria-expanded', 'false');
+  }
+
   function switchView(nextView) {
-    if (nextView !== 'plate') stopCamera();
-    state.view = nextView;
+    const view = viewSections[nextView] ? nextView : 'countries';
+    state.view = view;
     state.searchQuery = '';
     searchInput.value = '';
     searchClearBtn.hidden = true;
     searchSection.hidden = true;
+    closeFontPopover();
 
     navButtons.forEach((btn) => {
-      const active = btn.dataset.view === nextView;
+      const active = btn.dataset.view === view;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    bottomTabButtons.forEach((btn) => {
+      const active = btn.dataset.view === view;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
 
     Object.keys(viewSections).forEach((k) => {
-      viewSections[k].hidden = k !== nextView;
+      viewSections[k].hidden = k !== view;
     });
 
     positionNavThumb(false);
-    if (nextView === 'directory') renderDirectory();
+    if (view === 'directory') renderDirectory();
+    global.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function selectCountry(countryId) {
@@ -1520,7 +1212,12 @@
     const scaleBtn = e.target.closest('button[data-font-scale]');
     if (scaleBtn) {
       applyFontScale(scaleBtn.dataset.fontScale);
+      closeFontPopover();
       return;
+    }
+
+    if (fontPopover && !fontPopover.hidden && !e.target.closest('#font-popover') && !e.target.closest('#mobile-font-btn')) {
+      closeFontPopover();
     }
 
     const speakBtn = e.target.closest('[data-speak-text]');
@@ -1594,28 +1291,6 @@
       return;
     }
 
-    const provBtn = e.target.closest('[data-prov]');
-    if (provBtn) {
-      const abbr = provBtn.dataset.prov;
-      const cur = (state.plateInput || '').toUpperCase().replace(/\s+/g, '');
-      const rest = cur.length >= 2 ? cur.slice(1) : 'A88888';
-      state.plateInput = abbr + rest;
-      plateTextInput.value = state.plateInput;
-      renderPlateDecoder();
-      return;
-    }
-
-    const cityBtn = e.target.closest('[data-city-letter]');
-    if (cityBtn) {
-      const ltr = cityBtn.dataset.cityLetter;
-      const cur = (state.plateInput || '').toUpperCase().replace(/\s+/g, '');
-      const first = cur.charAt(0) || '京';
-      const tail = cur.length >= 3 ? cur.slice(2) : '88888';
-      state.plateInput = first + ltr + tail;
-      plateTextInput.value = state.plateInput;
-      renderPlateDecoder();
-      return;
-    }
   });
 
   document.addEventListener('keydown', (e) => {
@@ -1626,6 +1301,8 @@
         closeLightbox();
       } else if (!sheetBackdrop.hidden) {
         closeBrandSheet();
+      } else {
+        closeFontPopover();
       }
       return;
     }
@@ -1648,6 +1325,19 @@
   navButtons.forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
+
+  bottomTabButtons.forEach((btn) => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+
+  if (mobileFontBtn && fontPopover) {
+    mobileFontBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = fontPopover.hidden;
+      fontPopover.hidden = !willOpen;
+      mobileFontBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+  }
 
   document.getElementById('home-reset-btn').addEventListener('click', () => {
     switchView('countries');
@@ -1771,80 +1461,11 @@
     if (e.target === lightbox) closeLightbox();
   });
 
-  // Plate & Camera handlers
-  plateTextInput.addEventListener('input', () => {
-    state.plateInput = plateTextInput.value;
-    renderPlateDecoder();
-  });
-
-  plateClearBtn.addEventListener('click', () => {
-    state.plateInput = '';
-    plateTextInput.value = '';
-    renderPlateDecoder();
-    plateTextInput.focus();
-  });
-
-  toggleVisionCfgBtn.addEventListener('click', () => {
-    visionConfigBox.hidden = !visionConfigBox.hidden;
-  });
-
-  visionProviderEl.addEventListener('change', () => {
-    openaiExtraRow.hidden = visionProviderEl.value !== 'openai';
-  });
-
-  saveVisionCfgBtn.addEventListener('click', saveVisionConfig);
-
-  openCameraBtn.addEventListener('click', startCamera);
-  closeCameraBtn.addEventListener('click', stopCamera);
-  snapPhotoBtn.addEventListener('click', () => {
-    if (!cameraVideo.videoWidth) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = cameraVideo.videoWidth;
-    canvas.height = cameraVideo.videoHeight;
-    canvas.getContext('2d').drawImage(cameraVideo, 0, 0);
-    setPreviewImage(canvas.toDataURL('image/jpeg', 0.9));
-    stopCamera();
-  });
-
-  plateFileInput.addEventListener('change', () => {
-    const file = plateFileInput.files && plateFileInput.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPreviewImage(reader.result);
-    reader.readAsDataURL(file);
-  });
-
-  photoDropzone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    photoDropzone.classList.add('is-dragover');
-  });
-  photoDropzone.addEventListener('dragleave', () => {
-    photoDropzone.classList.remove('is-dragover');
-  });
-  photoDropzone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    photoDropzone.classList.remove('is-dragover');
-    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = () => setPreviewImage(reader.result);
-    reader.readAsDataURL(file);
-  });
-
-  clearPhotoBtn.addEventListener('click', () => {
-    state.selectedPhotoDataUrl = null;
-    platePreviewImg.src = '';
-    platePreviewImg.hidden = true;
-    photoEmptyHint.hidden = false;
-    recognizeBar.hidden = true;
-    visionResultBox.hidden = true;
-    plateFileInput.value = '';
-  });
-
-  runVisionBtn.addEventListener('click', runVisionIdentify);
-
   function syncThemeIcon() {
-    themeIcon.innerHTML = state.theme === 'light' ? ICONS.moon : ICONS.sun;
+    const iconSvg = state.theme === 'light' ? ICONS.moon : ICONS.sun;
+    themeIconSlots.forEach((slot) => {
+      slot.innerHTML = iconSvg;
+    });
     const isDark = state.theme === 'dark';
     const themeColorMeta = document.getElementById('meta-theme-color');
     const statusBarMeta = document.getElementById('meta-apple-status-bar');
@@ -1856,11 +1477,16 @@
     }
   }
 
-  themeToggleBtn.addEventListener('click', () => {
+  function toggleTheme() {
     state.theme = state.theme === 'light' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', state.theme);
     syncThemeIcon();
-  });
+  }
+
+  themeToggleBtn.addEventListener('click', toggleTheme);
+  if (themeToggleBtnMobile) {
+    themeToggleBtnMobile.addEventListener('click', toggleTheme);
+  }
 
   // Boot
   loadFontScale();
@@ -1872,7 +1498,6 @@
   renderCountrySpotlight();
   renderCountryBrands();
   populateDirectoryCountryOptions();
-  initPlateSection();
   updateScrollEdgeChrome();
   requestAnimationFrame(() => positionNavThumb(true));
 

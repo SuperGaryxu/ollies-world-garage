@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'ollie-garage-shell-v1';
+const SHELL_CACHE = 'ollie-garage-shell-v2';
 const MEDIA_CACHE = 'ollie-garage-media-v1';
 
 const SHELL_ASSETS = [
@@ -7,7 +7,6 @@ const SHELL_ASSETS = [
   './styles.css',
   './manifest.webmanifest',
   './js/atlas-data.js',
-  './js/plate-data.js',
   './js/spring.js',
   './js/app.js',
   './assets/ollie-logo.svg',
