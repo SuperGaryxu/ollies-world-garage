@@ -1845,6 +1845,15 @@
 
   function syncThemeIcon() {
     themeIcon.innerHTML = state.theme === 'light' ? ICONS.moon : ICONS.sun;
+    const isDark = state.theme === 'dark';
+    const themeColorMeta = document.getElementById('meta-theme-color');
+    const statusBarMeta = document.getElementById('meta-apple-status-bar');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', isDark ? '#131416' : '#F6F4EF');
+    }
+    if (statusBarMeta) {
+      statusBarMeta.setAttribute('content', isDark ? 'black' : 'default');
+    }
   }
 
   themeToggleBtn.addEventListener('click', () => {
@@ -1866,4 +1875,15 @@
   initPlateSection();
   updateScrollEdgeChrome();
   requestAnimationFrame(() => positionNavThumb(true));
+
+  if (
+    'serviceWorker' in navigator &&
+    (location.protocol === 'https:' ||
+      location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1')
+  ) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
 })(window);
